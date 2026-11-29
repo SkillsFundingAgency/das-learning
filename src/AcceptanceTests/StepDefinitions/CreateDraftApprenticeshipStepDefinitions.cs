@@ -45,6 +45,14 @@ public class CreateDraftApprenticeshipStepDefinitions
         statusCode.Should().Be((HttpStatusCode)expectedStatusCode);
     }
 
+    [Then(@"the CreateDraftApprenticeship response says the learner is (not )?paid by DAS")]
+    public void ThenTheCreateDraftApprenticeshipResponseSaysTheLearnerIsPaidByDas(string not)
+    {
+        var (result, _) = _scenarioContext.GetCreateDraftApprenticeshipLearningResult();
+
+        result!.IsPaidByDas.Should().Be(string.IsNullOrEmpty(not));
+    }
+
     [Then(@"the draft apprenticeship should be created")]
     public async Task ThenTheDraftApprenticeshipShouldBeCreated()
     {

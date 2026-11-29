@@ -56,6 +56,7 @@ public class UpdateLearnerCommandHandler(
                 ApprovalsApprenticeshipId = learning.LatestEpisode.ApprovalsApprenticeshipId,
                 IsApproved = learning.LatestEpisode.IsApproved,
                 FurtherApprovalNeeded = learning.LatestEpisode.FurtherApprovalNeeded,
+                IsPaidByDas = learning.LatestEpisode.FundingPlatform == Enums.FundingPlatform.DAS,
                 LearningType = learning.LearningType,
                 Prices = learning.LatestEpisode.EpisodePrices
                     .Select(x => (UpdateLearnerResult.EpisodePrice)x)
@@ -89,6 +90,7 @@ public class UpdateLearnerCommandHandler(
             ApprovalsApprenticeshipId = learning.LatestEpisode.ApprovalsApprenticeshipId,
             IsApproved = learning.LatestEpisode.IsApproved,
             FurtherApprovalNeeded = learning.LatestEpisode.FurtherApprovalNeeded,
+            IsPaidByDas = learning.LatestEpisode.FundingPlatform == Enums.FundingPlatform.DAS,
             LearningType = learning.LearningType,
             Prices = learning.LatestEpisode.EpisodePrices
                 .Select(x => (UpdateLearnerResult.EpisodePrice)x)

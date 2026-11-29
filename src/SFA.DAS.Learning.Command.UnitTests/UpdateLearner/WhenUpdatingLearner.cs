@@ -182,6 +182,69 @@ public class WhenUpdatingLearner
         result.IsApproved.Should().Be(isApproved);
     }
 
+    [TestCase(FundingPlatform.DAS, true)]
+    [TestCase(FundingPlatform.SLD, false)]
+    public async Task ThenTheResultSaysWhetherTheLearnerIsPaidByDasWhenThereAreChanges(FundingPlatform fundingPlatform, bool expectedIsPaidByDas)
+    {
+        // Arrange
+        var command = _fixture.Create<UpdateLearnerCommand>();
+        var learnerDomainModel = _fixture.Create<LearnerDomainModel>();
+        var learningDomainModel = _fixture.Create<ApprenticeshipLearningDomainModel>();
+
+        var episode = _fixture.CreateEpisodeDomainModel(x =>
+        {
+            x.IsRemoved = false;
+            x.FundingPlatform = fundingPlatform;
+        });
+        TestHelper.SetEpisode(learningDomainModel, episode);
+
+        _learnerRepository.Setup(x => x.Get(learningDomainModel.LearnerKey))
+            .ReturnsAsync(learnerDomainModel);
+        SetupLearningLookup(command, learningDomainModel);
+
+        // Act
+        var result = await _commandHandler.Handle(command);
+
+        // Assert
+        result.Changes.Should().NotBeEmpty();
+        result.IsPaidByDas.Should().Be(expectedIsPaidByDas);
+    }
+
+    [TestCase(FundingPlatform.DAS, true)]
+    [TestCase(FundingPlatform.SLD, false)]
+    public async Task ThenTheResultSaysWhetherTheLearnerIsPaidByDasWhenThereAreNoChanges(FundingPlatform fundingPlatform, bool expectedIsPaidByDas)
+    {
+        // Arrange
+        var command = _fixture.Create<UpdateLearnerCommand>();
+        command.UpdateModel.OnProgrammeDetails.LearningSupport.Clear();
+        command.UpdateModel.EnglishAndMathsCourses.Clear();
+
+        var learnerDomainModel = _fixture.Create<LearnerDomainModel>();
+        var learningDomainModel = _fixture.Create<ApprenticeshipLearningDomainModel>();
+
+        var episode = _fixture.CreateEpisodeDomainModel(x =>
+        {
+            x.IsRemoved = false;
+            x.ForceEarningsSync = false;
+            x.FundingPlatform = fundingPlatform;
+        });
+        TestHelper.SetEpisode(learningDomainModel, episode);
+
+        _learnerRepository.Setup(x => x.Get(learningDomainModel.LearnerKey))
+            .ReturnsAsync(learnerDomainModel);
+        SetupLearningLookup(command, learningDomainModel);
+
+        _ = learningDomainModel.Update(command.UpdateModel);
+        _ = learnerDomainModel.Update(command.UpdateModel);
+
+        // Act
+        var result = await _commandHandler.Handle(command);
+
+        // Assert
+        result.Changes.Should().BeEmpty();
+        result.IsPaidByDas.Should().Be(expectedIsPaidByDas);
+    }
+
     [TestCase(true)]
     [TestCase(false)]
     public async Task ThenTheResultReportsTheStartDateChangeAsNeedingApprovalOnlyForAnApprovedEpisode(bool isApproved)
