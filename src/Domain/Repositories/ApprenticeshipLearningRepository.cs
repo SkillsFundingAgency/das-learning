@@ -139,6 +139,24 @@ public class ApprenticeshipLearningRepository : IApprenticeshipLearningRepositor
             : _learningFactory.GetExisting(apprenticeship);
     }
 
+    public async Task<List<ApprenticeshipLearningDomainModel>> GetApproved(string uln, long approvalsApprenticeshipId)
+    {
+        var learnerKey = await DbContext.LearnersDbSet
+            .Where(l => l.Uln == uln)
+            .Select(l => l.Key)
+            .SingleOrDefaultAsync();
+
+        if (learnerKey == default)
+            return [];
+
+        var apprenticeships = await IncludeAllChildren()
+            .Where(x => x.LearnerKey == learnerKey &&
+                        x.Episodes.Any(e => e.ApprovalsApprenticeshipId == approvalsApprenticeshipId && e.IsApproved))
+            .ToListAsync();
+
+        return apprenticeships.Select(_learningFactory.GetExisting).ToList();
+    }
+
     public Task Update(ApprenticeshipLearningDomainModel learning)
     {
         _unitOfWork.Track(learning);

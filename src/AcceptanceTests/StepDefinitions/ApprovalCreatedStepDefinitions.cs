@@ -234,6 +234,45 @@ public class ApprovalCreatedStepDefinitions
         await WaitHelper.WaitForUnexpected(ApprenticeshipRecordMatchesExpectation, "Found unexpected apprenticeship record created.");
     }
 
+    [Then(@"an ApprovedLearningCreatedEvent event is published")]
+    public async Task ThenAnApprovedLearningCreatedEventIsPublished()
+    {
+        await WaitHelper.WaitForIt(
+            () => _testContext.MessageSession.ReceivedEvents<Types.ApprovedLearningCreatedEvent>().Any(x => x.LearningKey == Apprenticeship.Key),
+            $"Failed to find published {nameof(Types.ApprovedLearningCreatedEvent)} event");
+
+        var publishedEvent = _testContext.MessageSession.ReceivedEvents<Types.ApprovedLearningCreatedEvent>().Single(x => x.LearningKey == Apprenticeship.Key);
+
+        publishedEvent.LearnerKey.Should().Be(Apprenticeship.LearnerKey);
+        publishedEvent.EpisodeKey.Should().Be(LatestEpisode.Key);
+        publishedEvent.ApprovalsApprenticeshipId.Should().Be(ApprovalCreatedEvent.ApprenticeshipId);
+        publishedEvent.Uln.Should().Be(ApprovalCreatedEvent.Uln);
+        publishedEvent.Ukprn.Should().Be(ApprovalCreatedEvent.ProviderId);
+        publishedEvent.Prices.Should().ContainSingle().Which.Key.Should().Be(LatestEpisodePrice.Key);
+    }
+
+    [When(@"the same approval is received again")]
+    public async Task WhenTheSameApprovalIsReceivedAgain()
+    {
+        await _testContext.TestFunction!.PublishEvent(ApprovalCreatedEvent);
+    }
+
+    [Then(@"the apprenticeship is not duplicated")]
+    public async Task ThenTheApprenticeshipIsNotDuplicated()
+    {
+        await using var dbConnection = new SqlConnection(_scenarioContext.GetDbConnectionString());
+        dbConnection.GetAll<ApprenticeshipLearning>().Should().ContainSingle(x => x.LearnerKey == Apprenticeship.LearnerKey);
+    }
+
+    [Then(@"the ApprovedLearningCreatedEvent event is published again with the same keys")]
+    public void ThenTheApprovedLearningCreatedEventIsPublishedAgainWithTheSameKeys()
+    {
+        var events = _testContext.MessageSession.ReceivedEvents<Types.ApprovedLearningCreatedEvent>().Where(x => x.Uln == ApprovalCreatedEvent.Uln).ToList();
+
+        events.Should().HaveCount(2);
+        events[1].Should().BeEquivalentTo(events[0]);
+    }
+
     private async Task<bool> ApprenticeshipRecordMatchesExpectation()
     {
         await using var dbConnection = new SqlConnection(_testContext.SqlDatabase?.DatabaseInfo.ConnectionString);
