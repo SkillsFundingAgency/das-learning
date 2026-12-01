@@ -111,7 +111,7 @@ public class CreateDraftApprenticeshipLearningCommandHandler : ICommandHandler<C
             ApprovalsApprenticeshipId = learning.LatestEpisode.ApprovalsApprenticeshipId,
             IsApproved = learning.LatestEpisode.IsApproved,
             FurtherApprovalNeeded = learning.LatestEpisode.FurtherApprovalNeeded,
-            IsPaidByDas = learning.LatestEpisode.FundingPlatform == FundingPlatform.DAS,
+            IsPaidByDas = learning.LatestEpisode.IsPaidByDas,
             LearningType = learning.LearningType,
             Prices = learning.LatestEpisode.EpisodePrices
                 .Select(x => (UpdateLearnerResult.EpisodePrice)x)
