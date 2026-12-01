@@ -1172,6 +1172,68 @@ public class WhenCreateDraftApprenticeshipLearningCommandIsHandled
         existingDraft.LatestEpisode.FundingPlatform.Should().Be(FundingPlatform.DAS);
     }
 
+    [Test]
+    public async Task Then_The_Result_Says_A_New_Learner_At_A_Payments_Opted_In_Provider_Is_Paid_By_DAS()
+    {
+        var command = CreateCommand();
+        SetUpNewLearnerWithNoLearnings();
+
+        var result = await _handler.Handle(command);
+
+        result!.IsPaidByDas.Should().BeTrue();
+    }
+
+    [Test]
+    public async Task Then_The_Result_Says_A_New_Learner_At_A_Provider_Not_Opted_Into_Payments_Is_Not_Paid_By_DAS()
+    {
+        _optInConfiguration.PaymentsOptedInProviders = [Ukprn + 1];
+        var command = CreateCommand();
+        SetUpNewLearnerWithNoLearnings();
+
+        var result = await _handler.Handle(command);
+
+        result!.IsPaidByDas.Should().BeFalse();
+    }
+
+    [Test]
+    public async Task Then_The_Result_Says_A_New_Learner_Starting_Before_The_Opt_In_Date_Is_Not_Paid_By_DAS()
+    {
+        _optInConfiguration.StartDate = new DateTime(2025, 8, 2);
+        var command = CreateCommand();
+        SetUpNewLearnerWithNoLearnings();
+
+        var result = await _handler.Handle(command);
+
+        result!.IsPaidByDas.Should().BeFalse();
+    }
+
+    [TestCase(FundingPlatform.DAS, true)]
+    [TestCase(FundingPlatform.SLD, false)]
+    public async Task Then_The_Result_Reflects_The_Funding_Platform_Of_An_Existing_Draft(FundingPlatform fundingPlatform, bool expectedIsPaidByDas)
+    {
+        var command = CreateCommand();
+        var learner = CreateLearner();
+        var episode = CreateEpisode(isApproved: false);
+        episode.FundingPlatform = fundingPlatform;
+        var existingDraft = CreateLearningWithEpisodes(episode);
+
+        _learnerRepository
+            .Setup(x => x.GetByUln(It.IsAny<string>()))
+            .ReturnsAsync(learner);
+
+        _learningRepository
+            .Setup(x => x.GetAllByLearnerKey(learner.Key))
+            .ReturnsAsync(new List<ApprenticeshipLearningDomainModel> { existingDraft });
+
+        _learningRepository
+            .Setup(x => x.GetAllByLearnerKey(learner.Key, command.Ukprn, command.TrainingCode))
+            .ReturnsAsync(new List<ApprenticeshipLearningDomainModel> { existingDraft });
+
+        var result = await _handler.Handle(command);
+
+        result!.IsPaidByDas.Should().Be(expectedIsPaidByDas);
+    }
+
     private Func<ApprenticeshipLearningDomainModel> SetUpNewLearnerWithNoLearnings()
     {
         ApprenticeshipLearningDomainModel? addedLearning = null;

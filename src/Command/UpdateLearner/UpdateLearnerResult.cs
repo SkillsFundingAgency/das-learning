@@ -29,6 +29,12 @@ namespace SFA.DAS.Learning.Command.UpdateLearner
         /// </summary>
         public bool FurtherApprovalNeeded { get; set; }
 
+        /// <summary>
+        /// True when the latest episode is paid through our earnings calc (FundingPlatform DAS), i.e. the provider is opted in
+        /// to payments for this learner. Approvals uses this to know which learners it shouldn't apply its own changes to.
+        /// </summary>
+        public bool IsPaidByDas { get; set; }
+
         public LearningType LearningType { get; set; }
         public int AgeAtStartOfLearning { get; set; }
         public List<EpisodePrice> Prices { get; set; } = [];
