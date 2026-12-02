@@ -26,5 +26,6 @@ public enum LearningUpdateChanges
     EnglishAndMathsLearningSupport = 18,
     WithdrawalReasonChanged = 19,
     ForceEarningsSync = 20,
-    StartDate = 21
+    StartDate = 21,
+    LearnerRef = 22
 }

@@ -188,6 +188,11 @@ public class ApprenticeshipEpisodeDomainModel : EpisodeDomainModel
         _entity.AchievementDate = achievementDate;
     }
 
+    internal void UpdateLearnerRef(string learnerRef)
+    {
+        _entity.LearnerRef = learnerRef;
+    }
+
     internal void AddEpisodePrice(
         DateTime startDate,
         DateTime endDate,

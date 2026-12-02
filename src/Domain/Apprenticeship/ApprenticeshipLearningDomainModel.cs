@@ -201,6 +201,8 @@ public class ApprenticeshipLearningDomainModel : LearningDomainModel<Apprentices
 
         UpdateAchievementDate(updateContext, changes);
 
+        UpdateLearnerRef(updateContext, changes);
+
         if (LatestEpisode.ForceEarningsSync)
             changes.Add(LearningUpdateChanges.ForceEarningsSync);
 
@@ -583,6 +585,17 @@ public class ApprenticeshipLearningDomainModel : LearningDomainModel<Apprentices
 
         latestEpisode.UpdateAchievementDate(updateContext.OnProgrammeDetails.AchievementDate);
         changes.Add(LearningUpdateChanges.AchievementDateChanged);
+    }
+
+    private void UpdateLearnerRef(LearningUpdateContext updateContext, List<LearningChange> changes)
+    {
+        var latestEpisode = LatestEpisode;
+
+        if (string.IsNullOrWhiteSpace(updateContext.LearnerRef)
+            || updateContext.LearnerRef.Equals(latestEpisode.LearnerRef, StringComparison.OrdinalIgnoreCase)) return;
+
+        latestEpisode.UpdateLearnerRef(updateContext.LearnerRef);
+        changes.Add(LearningUpdateChanges.LearnerRef);
     }
 
 }
