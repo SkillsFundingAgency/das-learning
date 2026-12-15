@@ -340,6 +340,108 @@ public class WhenUpdatingLearner
     }
 
     [Test]
+    public async Task ThenTheResultIncludesTheEmployerDetailsWhenThereAreChanges()
+    {
+        // Arrange
+        var command = _fixture.Create<UpdateLearnerCommand>();
+        var learnerDomainModel = _fixture.Create<LearnerDomainModel>();
+        var learningDomainModel = _fixture.Create<ApprenticeshipLearningDomainModel>();
+
+        var episode = _fixture.CreateEpisodeDomainModel(x =>
+        {
+            x.IsRemoved = false;
+            x.IsApproved = true;
+            x.EmployerAccountId = 1001;
+            x.FundingEmployerAccountId = 2002;
+            x.EmployerType = EmployerType.Levy;
+        });
+        TestHelper.SetEpisode(learningDomainModel, episode);
+
+        _learnerRepository.Setup(x => x.Get(learningDomainModel.LearnerKey))
+            .ReturnsAsync(learnerDomainModel);
+        SetupLearningLookup(command, learningDomainModel);
+
+        // Act
+        var result = await _commandHandler.Handle(command);
+
+        // Assert
+        result.Changes.Should().NotBeEmpty();
+        result.EmployerAccountId.Should().Be(1001);
+        result.FundingAccountId.Should().Be(2002);
+        result.EmployerType.Should().Be(EmployerType.Levy);
+    }
+
+    [Test]
+    public async Task ThenTheResultFundingAccountIsTheEmployerAccountWhenThereIsNoFundingEmployerAccount()
+    {
+        // Arrange
+        var command = _fixture.Create<UpdateLearnerCommand>();
+        var learnerDomainModel = _fixture.Create<LearnerDomainModel>();
+        var learningDomainModel = _fixture.Create<ApprenticeshipLearningDomainModel>();
+
+        var episode = _fixture.CreateEpisodeDomainModel(x =>
+        {
+            x.IsRemoved = false;
+            x.IsApproved = true;
+            x.EmployerAccountId = 1001;
+            x.FundingEmployerAccountId = null;
+        });
+        TestHelper.SetEpisode(learningDomainModel, episode);
+
+        _learnerRepository.Setup(x => x.Get(learningDomainModel.LearnerKey))
+            .ReturnsAsync(learnerDomainModel);
+        SetupLearningLookup(command, learningDomainModel);
+
+        // Act
+        var result = await _commandHandler.Handle(command);
+
+        // Assert
+        result.Changes.Should().NotBeEmpty();
+        result.FundingAccountId.Should().Be(1001);
+    }
+
+    [TestCase(2002L, 2002L)]
+    [TestCase(null, 1001L)]
+    public async Task ThenTheResultIncludesTheEmployerDetailsWhenThereAreNoChanges(long? fundingEmployerAccountId, long expectedFundingAccountId)
+    {
+        // Arrange
+        var command = _fixture.Create<UpdateLearnerCommand>();
+        command.UpdateModel.OnProgrammeDetails.LearningSupport.Clear();
+        command.UpdateModel.EnglishAndMathsCourses.Clear();
+
+        var learnerDomainModel = _fixture.Create<LearnerDomainModel>();
+        var learningDomainModel = _fixture.Create<ApprenticeshipLearningDomainModel>();
+
+        // Unapproved, so that bringing the model up to date below does not ask for further approval
+        var episode = _fixture.CreateEpisodeDomainModel(x =>
+        {
+            x.IsRemoved = false;
+            x.IsApproved = false;
+            x.ForceEarningsSync = false;
+            x.EmployerAccountId = 1001;
+            x.FundingEmployerAccountId = fundingEmployerAccountId;
+            x.EmployerType = EmployerType.Levy;
+        });
+        TestHelper.SetEpisode(learningDomainModel, episode);
+
+        _learnerRepository.Setup(x => x.Get(learningDomainModel.LearnerKey))
+            .ReturnsAsync(learnerDomainModel);
+        SetupLearningLookup(command, learningDomainModel);
+
+        _ = learningDomainModel.Update(command.UpdateModel);
+        _ = learnerDomainModel.Update(command.UpdateModel);
+
+        // Act
+        var result = await _commandHandler.Handle(command);
+
+        // Assert
+        result.Changes.Should().BeEmpty();
+        result.EmployerAccountId.Should().Be(1001);
+        result.FundingAccountId.Should().Be(expectedFundingAccountId);
+        result.EmployerType.Should().Be(EmployerType.Levy);
+    }
+
+    [Test]
     public async Task ThenTheResultIncludesTheLearningTypeSuppliedOnTheUpdateWhenThereAreChanges()
     {
         // Arrange

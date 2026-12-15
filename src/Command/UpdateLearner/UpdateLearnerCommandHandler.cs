@@ -48,19 +48,7 @@ public class UpdateLearnerCommandHandler(
         if (changes.Length == 0)
         {
             logger.LogInformation("No changes detected for learner with key {LearnerKey}", command.LearnerKey);
-            return new UpdateLearnerResult
-            {
-                AgeAtStartOfLearning = learning.AgeAtStartOfLearning(learner.ToModel()),
-                LearningKey = learning.Key,
-                LearningEpisodeKey = learning.LatestEpisode.Key,
-                ApprovalsApprenticeshipId = learning.LatestEpisode.ApprovalsApprenticeshipId,
-                IsApproved = learning.LatestEpisode.IsApproved,
-                FurtherApprovalNeeded = learning.LatestEpisode.FurtherApprovalNeeded,
-                LearningType = learning.LearningType,
-                Prices = learning.LatestEpisode.EpisodePrices
-                    .Select(x => (UpdateLearnerResult.EpisodePrice)x)
-                    .ToList()
-            };
+            return BuildResult(learning, learner, changeDetails: []);
         }
 
         logger.LogInformation("Updating repository for learner with key {LearnerKey} with changes: {Changes}", command.LearnerKey, changes);
@@ -77,22 +65,34 @@ public class UpdateLearnerCommandHandler(
 
         logger.LogInformation("Successfully updated learning for learner with key {LearnerKey}", command.LearnerKey);
 
+        var changeDetails = learning.ChangeDetails
+            .Select(x => (UpdateLearnerResult.Change)x)
+            .Concat(learnerChanges.Select(x => (UpdateLearnerResult.Change)x))
+            .ToList();
+
+        return BuildResult(learning, learner, changeDetails);
+    }
+
+    private static UpdateLearnerResult BuildResult(ApprenticeshipLearningDomainModel learning, LearnerDomainModel learner, List<UpdateLearnerResult.Change> changeDetails)
+    {
+        var episode = learning.LatestEpisode;
+
         return new UpdateLearnerResult
         {
-            ChangeDetails = learning.ChangeDetails
-                .Select(x => (UpdateLearnerResult.Change)x)
-                .Concat(learnerChanges.Select(x => (UpdateLearnerResult.Change)x))
-                .ToList(),
+            ChangeDetails = changeDetails,
             AgeAtStartOfLearning = learning.AgeAtStartOfLearning(learner.ToModel()),
             LearningKey = learning.Key,
-            LearningEpisodeKey = learning.LatestEpisode.Key,
-            ApprovalsApprenticeshipId = learning.LatestEpisode.ApprovalsApprenticeshipId,
-            IsApproved = learning.LatestEpisode.IsApproved,
-            FurtherApprovalNeeded = learning.LatestEpisode.FurtherApprovalNeeded,
+            LearningEpisodeKey = episode.Key,
+            ApprovalsApprenticeshipId = episode.ApprovalsApprenticeshipId,
+            IsApproved = episode.IsApproved,
+            FurtherApprovalNeeded = episode.FurtherApprovalNeeded,
             LearningType = learning.LearningType,
-            Prices = learning.LatestEpisode.EpisodePrices
+            Prices = episode.EpisodePrices
                 .Select(x => (UpdateLearnerResult.EpisodePrice)x)
-                .ToList()
+                .ToList(),
+            EmployerAccountId = episode.EmployerAccountId,
+            FundingAccountId = episode.FundingEmployerAccountId ?? episode.EmployerAccountId,
+            EmployerType = episode.EmployerType
         };
     }
 

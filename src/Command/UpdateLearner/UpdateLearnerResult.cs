@@ -31,6 +31,10 @@ namespace SFA.DAS.Learning.Command.UpdateLearner
 
         public LearningType LearningType { get; set; }
         public int AgeAtStartOfLearning { get; set; }
+        public long? EmployerAccountId { get; set; }
+        public long? FundingAccountId { get; set; }
+
+        public EmployerType EmployerType { get; set; }
         public List<EpisodePrice> Prices { get; set; } = [];
 
         public class Change
