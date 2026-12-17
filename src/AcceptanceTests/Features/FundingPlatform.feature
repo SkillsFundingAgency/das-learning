@@ -3,6 +3,21 @@ Feature: FundingPlatform
 Changes are only sent to Approvals for learners paid by DAS (FLP-2141). Learning is still updated for every learner.
 The test config opts provider 10000001 into payments from the start of the current academic year.
 
+Scenario: A new learner at the opted-in provider is reported as paid by DAS when the draft is created
+	Given No apprenticeship exists for a learner with the payments opted-in provider
+	When CreateDraftApprenticeship is called with apprenticeship details
+	Then the apprenticeship episode FundingPlatform is DAS
+	And the CreateDraftApprenticeship response says the learner is paid by DAS
+
+Scenario: A new learner starting before the opt-in date is reported as not paid by DAS when the draft is created
+	Given No apprenticeship exists for a learner with the payments opted-in provider
+	And an update request has the following data
+		| Property | Value                                                      |
+		| Prices   | fromDate:previousAY-07-25 trainingPrice:6000 epaoPrice:500 |
+	When CreateDraftApprenticeship is called with apprenticeship details
+	Then the apprenticeship episode FundingPlatform is SLD
+	And the CreateDraftApprenticeship response says the learner is not paid by DAS
+
 Scenario: A new learner at the opted-in provider is paid by DAS and a start date change needs further approval
 	Given No apprenticeship exists for a learner with the payments opted-in provider
 	And CreateDraftApprenticeship is called with apprenticeship details
