@@ -416,6 +416,12 @@ public class ApprenticeshipEpisodeDomainModel : EpisodeDomainModel
         _entity.IsRemoved = true;
     }
 
+    /// <summary>Moves the episode from DAS to SLD funding (provider opted out). FLP-2287 spike.</summary>
+    public void OptOutOfDasFunding()
+    {
+        _entity.FundingPlatform = FundingPlatform.SLD;
+    }
+
     public void Reinstate()
     {
         _entity.IsRemoved = false;

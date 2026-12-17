@@ -2,6 +2,7 @@
 using SFA.DAS.Learning.DataAccess;
 using SFA.DAS.Learning.Domain.Apprenticeship;
 using SFA.DAS.Learning.Domain.Factories;
+using SFA.DAS.Learning.Enums;
 
 namespace SFA.DAS.Learning.Domain.Repositories;
 
@@ -63,6 +64,15 @@ public class ApprenticeshipLearningRepository : IApprenticeshipLearningRepositor
             query = query.Where(x => x.TrainingCode == courseCode);
 
         var apprenticeships = await query.ToListAsync();
+
+        return apprenticeships.Select(_learningFactory.GetExisting).ToList();
+    }
+
+    public async Task<List<ApprenticeshipLearningDomainModel>> GetAllDasFundedByUkprn(long ukprn)
+    {
+        var apprenticeships = await IncludeAllChildren()
+            .Where(x => x.Episodes.Any(e => e.Ukprn == ukprn && e.FundingPlatform == FundingPlatform.DAS))
+            .ToListAsync();
 
         return apprenticeships.Select(_learningFactory.GetExisting).ToList();
     }

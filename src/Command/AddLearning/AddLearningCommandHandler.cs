@@ -85,7 +85,41 @@ public class AddLearningCommandHandler : ICommandHandler<AddLearningCommand>
 
         learning.AddEvent(ApprenticeshipLearningChangedEvent.From(learning, academicYear: null, ApprenticeshipLearningOperation.Created));
 
+        // Nothing downstream knows about this learning yet (no draft was created via the outer API), so let it know
+        learning.AddEvent(BuildApprovedLearningCreatedEvent(learning, learner));
+
         await _learningService.AddLearning(learning);
+    }
+
+    private static ApprovedLearningCreatedEvent BuildApprovedLearningCreatedEvent(ApprenticeshipLearningDomainModel learning, LearnerDomainModel learner)
+    {
+        var episode = learning.LatestEpisode;
+
+        return new ApprovedLearningCreatedEvent
+        {
+            LearningKey = learning.Key,
+            EpisodeKey = episode.Key,
+            ApprovalsApprenticeshipId = episode.ApprovalsApprenticeshipId,
+            LearnerKey = learner.Key,
+            LearnerRef = episode.LearnerRef,
+            Uln = learner.Uln,
+            DateOfBirth = learner.DateOfBirth,
+            Ukprn = episode.Ukprn,
+            TrainingCode = learning.TrainingCode,
+            EmployerAccountId = episode.EmployerAccountId ?? 0,
+            FundingAccountId = episode.FundingEmployerAccountId ?? episode.EmployerAccountId ?? 0,
+            LegalEntityName = episode.LegalEntityName,
+            EmployerType = episode.EmployerType,
+            Prices = episode.ActiveEpisodePrices.Select(p => new ApprovedLearningCreatedEvent.EpisodePrice
+            {
+                Key = p.Key,
+                StartDate = p.StartDate,
+                EndDate = p.EndDate,
+                TrainingPrice = p.TrainingPrice,
+                EndPointAssessmentPrice = p.EndPointAssessmentPrice,
+                TotalPrice = p.TotalPrice
+            }).ToList()
+        };
     }
 
     private async Task<LearnerDomainModel> GetOrCreateLearner(AddLearningCommand command)

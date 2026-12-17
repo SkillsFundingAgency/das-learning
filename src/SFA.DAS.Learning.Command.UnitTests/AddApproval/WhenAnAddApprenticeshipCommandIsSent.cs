@@ -146,6 +146,50 @@ public class WhenAnAddApprenticeshipCommandIsSent
 	
 
     [Test]
+    public async Task ThenAnApprovedLearningCreatedEventIsRaisedForTheNewLearning()
+    {
+        var command = _fixture.Create<AddLearningCommand>();
+        command.TrainingCode = _fixture.Create<int>().ToString();
+        var apprenticeship = _fixture.Create<ApprenticeshipLearningDomainModel>();
+        var learner = _fixture.Create<LearnerDomainModel>();
+
+        _learnerFactory.Setup(x => x.CreateNew(command.Uln, command.DateOfBirth, command.FirstName, command.LastName, null)).Returns(learner);
+        _apprenticeshipFactory.Setup(x => x.CreateNew(learner.Key, It.IsAny<string>(), It.IsAny<string>(), It.IsAny<LearningType>())).Returns(apprenticeship);
+
+        await _commandHandler.Handle(command);
+
+        var episode = apprenticeship.LatestEpisode;
+        var raised = apprenticeship.FlushEvents().OfType<Domain.Events.ApprovedLearningCreatedEvent>().Should().ContainSingle().Subject;
+
+        raised.LearningKey.Should().Be(apprenticeship.Key);
+        raised.EpisodeKey.Should().Be(episode.Key);
+        raised.LearnerKey.Should().Be(learner.Key);
+        raised.Uln.Should().Be(learner.Uln);
+        raised.DateOfBirth.Should().Be(learner.DateOfBirth);
+        raised.ApprovalsApprenticeshipId.Should().Be(command.ApprovalsApprenticeshipId);
+        raised.Ukprn.Should().Be(command.UKPRN);
+        raised.EmployerAccountId.Should().Be(command.EmployerAccountId);
+        raised.FundingAccountId.Should().Be(command.TransferSenderId ?? command.EmployerAccountId);
+        raised.EmployerType.Should().Be(command.EmployerType);
+        raised.Prices.Should().ContainSingle().Which.TotalPrice.Should().Be(command.TotalPrice);
+    }
+
+    [Test]
+    public async Task WhenAnUnapprovedApprenticeshipAlreadyExistsThenNoApprovedLearningCreatedEventIsRaised()
+    {
+        var command = _fixture.Create<AddLearningCommand>();
+        var apprenticeship = _fixture.Create<ApprenticeshipLearningDomainModel>();
+        TestHelper.SetEpisode(apprenticeship, _fixture.CreateEpisodeDomainModel());
+
+        _learningService.Setup(x => x.GetUnapprovedLearning(command.Uln, LearningType.Apprenticeship, command.ApprovalsApprenticeshipId, It.IsAny<string>(), It.IsAny<long>()))
+            .ReturnsAsync(apprenticeship);
+
+        await _commandHandler.Handle(command);
+
+        apprenticeship.FlushEvents().OfType<Domain.Events.ApprovedLearningCreatedEvent>().Should().BeEmpty();
+    }
+
+    [Test]
     public async Task WhenAnUnapprovedShortCourseExistsThenItIsApproved()
     {
         var command = _fixture.Build<AddLearningCommand>()
