@@ -10,5 +10,6 @@ public interface IApprenticeshipLearningRepository : ILearningRepository
     Task<ApprenticeshipLearningDomainModel?> Get(string uln, long approvalsApprenticeshipId);
     Task<List<ApprenticeshipLearningDomainModel>> GetAllByLearnerKey(Guid learnerKey, long? ukprn = null, string? courseCode = null);
     Task<List<ApprenticeshipLearningDomainModel>> GetOtherUnapprovedCourseLearnings(Guid learnerKey, long ukprn, string excludingCourseCode);
+    Task<List<ApprenticeshipLearningDomainModel>> GetAllDasFundedByUkprn(long ukprn);
     Task Update(ApprenticeshipLearningDomainModel learning);
 }

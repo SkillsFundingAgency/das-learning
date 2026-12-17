@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using SFA.DAS.Learning.Command;
 using SFA.DAS.Learning.Command.ClearFurtherApprovalNeeded;
 using SFA.DAS.Learning.Command.CreateDraftApprenticeshipLearning;
+using SFA.DAS.Learning.Command.OptOutProvider;
 using SFA.DAS.Learning.Command.RemoveLearnerCommand;
 using SFA.DAS.Learning.Command.UpdateLearner;
 using SFA.DAS.Learning.Enums;
@@ -10,6 +11,7 @@ using SFA.DAS.Learning.InnerApi.Services;
 using SFA.DAS.Learning.Queries;
 using SFA.DAS.Learning.Queries.CheckApprovedApprenticeshipExists;
 using SFA.DAS.Learning.Queries.GetApprenticeshipsByAcademicYear;
+using SFA.DAS.Learning.Queries.GetLearningsForOptOut;
 using SFA.DAS.Learning.Queries.GetLearnings;
 using SFA.DAS.Learning.Queries.GetLearningsWithEpisodes;
 
@@ -137,6 +139,36 @@ public class LearningController : ControllerBase
         if (response == null) return NotFound();
 
         return Ok(response.Items);
+    }
+
+    /// <summary>
+    /// Lists all of the provider's learnings, with the keys and LearnerRef Earnings needs to opt them out.
+    /// FLP-2287 option 1 spike.
+    /// </summary>
+    /// <param name="ukprn">UK provider reference number.</param>
+    [HttpGet("{ukprn:long}/opt-out/learnings")]
+    [ProducesResponseType(typeof(IEnumerable<LearningForOptOut>), 200)]
+    public async Task<IActionResult> GetLearningsForOptOut(long ukprn)
+    {
+        var response = await _queryDispatcher.Send<GetLearningsForOptOutRequest, GetLearningsForOptOutResponse>(new GetLearningsForOptOutRequest(ukprn));
+
+        return Ok(response.Learnings);
+    }
+
+    /// <summary>
+    /// Moves all of the provider's DAS-funded episodes to SLD funding. Call after the provider's earnings have been removed from Earnings.
+    /// FLP-2287 option 1 spike.
+    /// </summary>
+    /// <param name="ukprn">UK provider reference number.</param>
+    [HttpPost("{ukprn:long}/opt-out")]
+    [ProducesResponseType(204)]
+    public async Task<IActionResult> OptOutProvider(long ukprn)
+    {
+        _logger.LogInformation("Opting out provider {Ukprn} from DAS funding", ukprn);
+
+        await _commandDispatcher.Send(new OptOutProviderCommand(ukprn));
+
+        return NoContent();
     }
 
     /// <summary>

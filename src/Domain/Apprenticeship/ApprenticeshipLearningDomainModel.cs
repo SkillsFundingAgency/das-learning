@@ -209,6 +209,17 @@ public class ApprenticeshipLearningDomainModel : LearningDomainModel<Apprentices
         return changes.Select(x => x.ChangeType).ToArray();
     }
 
+    /// <summary>
+    /// Moves every DAS-funded episode for the provider to SLD funding (provider opted out). FLP-2287 spike.
+    /// </summary>
+    public void OptOutOfDasFunding(long ukprn)
+    {
+        foreach (var episode in _episodes.Where(e => e.Ukprn == ukprn && e.FundingPlatform == FundingPlatform.DAS))
+        {
+            episode.OptOutOfDasFunding();
+        }
+    }
+
     public void RemoveLearner()
     {
         var latestEpisode = LatestEpisode;
