@@ -1145,31 +1145,114 @@ public class WhenCreateDraftApprenticeshipLearningCommandIsHandled
         addedLearning!.LatestEpisode.FundingPlatform.Should().Be(FundingPlatform.SLD);
     }
 
-    [Test]
-    public async Task Then_An_Existing_Draft_Keeps_Its_Funding_Platform_When_The_Provider_Is_No_Longer_Opted_In()
+    [TestCase("2025-07-31", FundingPlatform.SLD, "2025-08-01", FundingPlatform.DAS)]
+    [TestCase("2025-08-01", FundingPlatform.DAS, "2025-07-31", FundingPlatform.SLD)]
+    public async Task Then_An_Existing_Drafts_Funding_Platform_Follows_Its_Corrected_Start_Date(
+        DateTime originalStartDate, FundingPlatform originalFundingPlatform, DateTime correctedStartDate, FundingPlatform expectedFundingPlatform)
     {
-        _optInConfiguration.PaymentsOptedInProviders = [];
         var command = CreateCommand();
+        command.LearningUpdateContext.OnProgrammeDetails.Costs.Single().FromDate = correctedStartDate;
+        var existingDraft = CreateLearningWithFundingPlatform(originalFundingPlatform, isApproved: false, startDate: originalStartDate);
+        SetUpExistingLearning(command, existingDraft);
+
+        await _handler.Handle(command);
+
+        existingDraft.LatestEpisode.FundingPlatform.Should().Be(expectedFundingPlatform);
+    }
+
+    [TestCase(true, FundingPlatform.SLD, FundingPlatform.DAS)]
+    [TestCase(false, FundingPlatform.DAS, FundingPlatform.SLD)]
+    public async Task Then_An_Existing_Drafts_Funding_Platform_Follows_Its_Providers_Payments_Opt_In(
+        bool isOptedIn, FundingPlatform originalFundingPlatform, FundingPlatform expectedFundingPlatform)
+    {
+        _optInConfiguration.PaymentsOptedInProviders = isOptedIn ? [Ukprn] : [];
+        var command = CreateCommand();
+        var existingDraft = CreateLearningWithFundingPlatform(originalFundingPlatform, isApproved: false);
+        SetUpExistingLearning(command, existingDraft);
+
+        await _handler.Handle(command);
+
+        existingDraft.LatestEpisode.FundingPlatform.Should().Be(expectedFundingPlatform);
+    }
+
+    [TestCase(true, FundingPlatform.SLD, FundingPlatform.DAS)]
+    [TestCase(false, FundingPlatform.DAS, FundingPlatform.SLD)]
+    public async Task Then_An_Existing_Drafts_Funding_Platform_Follows_Whether_The_Learner_Is_New(
+        bool isNewLearner, FundingPlatform originalFundingPlatform, FundingPlatform expectedFundingPlatform)
+    {
+        var command = CreateCommand();
+        var existingDraft = CreateLearningWithFundingPlatform(originalFundingPlatform, isApproved: false);
+        var otherLearning = CreateLearning(isApproved: true, isRemoved: isNewLearner);
+        SetUpExistingLearning(command, existingDraft, otherLearning);
+
+        await _handler.Handle(command);
+
+        existingDraft.LatestEpisode.FundingPlatform.Should().Be(expectedFundingPlatform);
+    }
+
+    [Test]
+    public async Task Then_A_Removed_Drafts_Funding_Platform_Is_Updated_When_It_Is_Reinstated()
+    {
+        var command = CreateCommand();
+        var removedDraft = CreateLearningWithFundingPlatform(FundingPlatform.SLD, isApproved: false, isRemoved: true);
+        SetUpExistingLearning(command, removedDraft);
+
+        await _handler.Handle(command);
+
+        removedDraft.LatestEpisode.IsRemoved.Should().BeFalse();
+        removedDraft.LatestEpisode.FundingPlatform.Should().Be(FundingPlatform.DAS);
+    }
+
+    [TestCase(true, FundingPlatform.SLD)]
+    [TestCase(false, FundingPlatform.DAS)]
+    public async Task Then_A_Reinstated_Approved_Learning_Keeps_Its_Funding_Platform(bool isOptedIn, FundingPlatform fundingPlatform)
+    {
+        _optInConfiguration.PaymentsOptedInProviders = isOptedIn ? [Ukprn] : [];
+        var command = CreateCommand();
+        var removedLearning = CreateLearningWithFundingPlatform(fundingPlatform, isApproved: true, isRemoved: true);
+        SetUpExistingLearning(command, removedLearning);
+
+        await _handler.Handle(command);
+
+        removedLearning.LatestEpisode.IsRemoved.Should().BeFalse();
+        removedLearning.LatestEpisode.FundingPlatform.Should().Be(fundingPlatform);
+    }
+
+    [Test]
+    public async Task Then_The_Change_Event_For_An_Existing_Draft_Has_Its_Updated_Funding_Platform()
+    {
+        var command = CreateCommand();
+        var existingDraft = CreateLearningWithFundingPlatform(FundingPlatform.SLD, isApproved: false, startDate: new DateTime(2025, 7, 31));
+        SetUpExistingLearning(command, existingDraft);
+
+        await _handler.Handle(command);
+
+        var changedEvent = existingDraft.FlushEvents().OfType<Domain.Events.ApprenticeshipLearningChangedEvent>().Single();
+        changedEvent.Snapshot.Episodes.Single().FundingPlatform.Should().Be(FundingPlatform.DAS);
+    }
+
+    private ApprenticeshipLearningDomainModel CreateLearningWithFundingPlatform(FundingPlatform fundingPlatform, bool isApproved, bool isRemoved = false, DateTime? startDate = null)
+    {
+        var episode = CreateEpisode(isApproved, isRemoved, startDate);
+        episode.FundingPlatform = fundingPlatform;
+        return CreateLearningWithEpisodes(episode);
+    }
+
+    private void SetUpExistingLearning(CreateDraftApprenticeshipLearningCommand command, ApprenticeshipLearningDomainModel existingLearning, params ApprenticeshipLearningDomainModel[] otherLearnings)
+    {
         var learner = CreateLearner();
-        var episode = CreateEpisode(isApproved: false);
-        episode.FundingPlatform = FundingPlatform.DAS;
-        var existingDraft = CreateLearningWithEpisodes(episode);
 
         _learnerRepository
             .Setup(x => x.GetByUln(It.IsAny<string>()))
             .ReturnsAsync(learner);
 
         _learningRepository
-            .Setup(x => x.GetAllByLearnerKey(learner.Key))
-            .ReturnsAsync(new List<ApprenticeshipLearningDomainModel> { existingDraft });
+            .Setup(x => x.GetAllByLearnerKey(learner.Key, null, null))
+            .ReturnsAsync([existingLearning, .. otherLearnings]);
 
         _learningRepository
             .Setup(x => x.GetAllByLearnerKey(learner.Key, command.Ukprn, command.TrainingCode))
-            .ReturnsAsync(new List<ApprenticeshipLearningDomainModel> { existingDraft });
-
-        await _handler.Handle(command);
-
-        existingDraft.LatestEpisode.FundingPlatform.Should().Be(FundingPlatform.DAS);
+            .ReturnsAsync([existingLearning]);
     }
 
     private Func<ApprenticeshipLearningDomainModel> SetUpNewLearnerWithNoLearnings()
