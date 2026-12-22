@@ -36,6 +36,7 @@ public class DraftApprenticeshipApprovalStepDefinitions
         _scenarioContext.SetLearnerKey(dbConnection.GetLearner(ApprovalCreatedEvent.Uln).Key);
     }
 
+    [Given(@"the apprenticeship episode FundingPlatform is (DAS|SLD)")]
     [Then(@"the apprenticeship episode FundingPlatform is (DAS|SLD)")]
     public async Task ThenTheApprenticeshipEpisodeFundingPlatformIs(FundingPlatform fundingPlatform)
     {

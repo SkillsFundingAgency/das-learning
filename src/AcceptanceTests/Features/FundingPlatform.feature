@@ -45,6 +45,34 @@ Scenario: A new learner starting before the opt-in date is not paid by DAS and a
 	And the update result says further approval is not needed
 	And further approval needed is not set on the apprenticeship episode
 
+Scenario: A draft becomes paid by DAS when its start date moves to after the opt-in date
+	Given No apprenticeship exists for a learner with the payments opted-in provider
+	And an update request has the following data
+		| Property | Value                                                      |
+		| Prices   | fromDate:previousAY-07-25 trainingPrice:6000 epaoPrice:500 |
+	And CreateDraftApprenticeship is called with apprenticeship details
+	And the apprenticeship episode FundingPlatform is SLD
+	And an update request has the following data
+		| Property | Value                                                     |
+		| Prices   | fromDate:currentAY-09-25 trainingPrice:6000 epaoPrice:500 |
+	When CreateDraftApprenticeship is called with apprenticeship details
+	Then the apprenticeship episode FundingPlatform is DAS
+	And the CreateDraftApprenticeship response says the learner is paid by DAS
+
+Scenario: A draft stops being paid by DAS when its start date moves to before the opt-in date
+	Given No apprenticeship exists for a learner with the payments opted-in provider
+	And an update request has the following data
+		| Property | Value                                                     |
+		| Prices   | fromDate:currentAY-09-25 trainingPrice:6000 epaoPrice:500 |
+	And CreateDraftApprenticeship is called with apprenticeship details
+	And the apprenticeship episode FundingPlatform is DAS
+	And an update request has the following data
+		| Property | Value                                                      |
+		| Prices   | fromDate:previousAY-07-25 trainingPrice:6000 epaoPrice:500 |
+	When CreateDraftApprenticeship is called with apprenticeship details
+	Then the apprenticeship episode FundingPlatform is SLD
+	And the CreateDraftApprenticeship response says the learner is not paid by DAS
+
 Scenario: A start date change for a learner not paid by DAS updates Learning without needing further approval
 	Given There is an apprenticeship with the following details
 		| StartDate       | EndDate      | TrainingPrice | EpaPrice |
