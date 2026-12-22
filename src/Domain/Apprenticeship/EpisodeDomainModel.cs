@@ -174,6 +174,11 @@ public class ApprenticeshipEpisodeDomainModel : EpisodeDomainModel
         _entity.AccountLegalEntityId = accountLegalEntityId;
     }
 
+    public void SetFundingPlatform(FundingPlatform fundingPlatform)
+    {
+        _entity.FundingPlatform = fundingPlatform;
+    }
+
     internal void UpdateCompletionDate(DateTime? completionDate)
     {
         _entity.CompletionDate = completionDate;

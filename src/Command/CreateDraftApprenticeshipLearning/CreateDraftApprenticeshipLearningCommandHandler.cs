@@ -64,6 +64,7 @@ public class CreateDraftApprenticeshipLearningCommandHandler : ICommandHandler<C
         var updateModel = command.LearningUpdateContext;
 
         var learningChanges = existingLearning.Update(updateModel);
+        UpdateFundingPlatformIfUnapproved(existingLearning.LatestEpisode, isNewApprenticeshipLearner);
         var learnerChanges = learner.Update(updateModel);
         var changes = learningChanges.Concat(learnerChanges).ToList();
         if (isNewApprenticeshipLearner) changes.Add(LearningUpdateChanges.NewApprenticeshipLearner);
@@ -193,6 +194,13 @@ public class CreateDraftApprenticeshipLearningCommandHandler : ICommandHandler<C
         await _learnerRepository.Add(newLearner);
 
         return newLearner;
+    }
+
+    private void UpdateFundingPlatformIfUnapproved(ApprenticeshipEpisodeDomainModel episode, bool isNewApprenticeshipLearner)
+    {
+        if (episode.IsApproved) return;
+
+        episode.SetFundingPlatform(GetFundingPlatform(episode.Ukprn, episode.FirstPrice.StartDate, isNewApprenticeshipLearner));
     }
 
     // Copy of Earnings' opt-in rule (the payments opt-in list is a subset of the earnings opt-in list)
